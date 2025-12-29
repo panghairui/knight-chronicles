@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Paladin: Core Override</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --text-color: #e0e0e0;
+            --primary-neon: #00ffcc; /* Cyan/Teal */
+            --secondary-neon: #ff00ff; /* Magenta */
+            --danger-neon: #ff3333; /* Red */
+            --card-bg: #1a1a1a;
+            --ui-border: 2px solid var(--primary-neon);
+            --font-main: 'Courier New', Courier, monospace, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            margin-top: 20px;
+            border-bottom: 2px solid var(--secondary-neon);
+            padding-bottom: 10px;
+            width: 80%;
+        }
+
+        h1 {
+            color: var(--primary-neon);
+            text-transform: uppercase;
+            text-shadow: 0 0 10px var(--primary-neon);
+            margin: 0;
+            font-size: 2rem;
+        }
+
+        h2 {
+            font-size: 1rem;
+            color: var(--secondary-neon);
+            margin: 5px 0 0 0;
+        }
+
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            width: 90%;
+            max-width: 800px;
+            flex-grow: 1;
+            padding: 20px 0;
+        }
+
+        /* Battle Area */
+        #battle-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #333;
+            background: #111;
+            position: relative;
+        }
+
+        .unit-stats {
+            border: var(--ui-border);
+            padding: 15px;
+            background: rgba(0, 255, 204, 0.05);
+            width: 200px;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.1);
+        }
+
+        .unit-stats.enemy {
+            border-color: var(--danger-neon);
+            background: rgba(255, 51, 51, 0.05);
+            box-shadow: 0 0 15px rgba(255, 51, 51, 0.1);
+        }
+
+        .stat-bar {
+            background: #333;
+            height: 10px;
+            width: 100%;
+            margin-top: 5px;
+            position: relative;
+        }
+
+        .stat-fill {
+            height: 100%;
+            background: var(--primary-neon);
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .hp-fill { background-color: #ff3333; }
+        .block-fill { background-color: #3333ff; } /* Not used in bar yet, but good to have */
+
+        .avatar {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .intent-display {
+            font-size: 0.9rem;
+            color: var(--danger-neon);
+            margin-top: 10px;
+            min-height: 1.2em;
+        }
+
+        /* Controls & Info */
+        #controls-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .energy-orb {
+            font-size: 1.5rem;
+            color: yellow;
+            text-shadow: 0 0 5px orange;
+        }
+
+        button#end-turn-btn {
+            background: transparent;
+            color: var(--secondary-neon);
+            border: 2px solid var(--secondary-neon);
+            padding: 10px 20px;
+            font-family: var(--font-main);
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
+        button#end-turn-btn:hover {
+            background: var(--secondary-neon);
+            color: #000;
+            box-shadow: 0 0 15px var(--secondary-neon);
+        }
+
+        button#end-turn-btn:disabled {
+            border-color: #555;
+            color: #555;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Hand Area */
+        #hand-area {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            min-height: 220px; /* Space for cards */
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--text-color);
+            width: 140px;
+            height: 200px;
+            padding: 10px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            user-select: none;
+        }
+
+        .card:hover {
+            transform: translateY(-20px) scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.4);
+            border-color: var(--primary-neon);
+            z-index: 10;
+        }
+
+        .card.playable {
+            border-top: 3px solid var(--primary-neon);
+        }
+
+        .card.unplayable {
+            opacity: 0.6;
+            cursor: not-allowed;
+            border-color: #555;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: var(--primary-neon);
+        }
+
+        .card-energy {
+            background: #003366;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .card-image {
+            flex-grow: 1;
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            border: 1px solid #444;
+            margin: 5px 0;
+            color: #666;
+        }
+
+        .card-desc {
+            font-size: 0.75rem;
+            text-align: center;
+            color: #ccc;
+        }
+
+        .card-type {
+            text-align: center;
+            font-size: 0.6rem;
+            margin-top: auto;
+            color: #777;
+            text-transform: uppercase;
+        }
+
+        /* Log */
+        #log-area {
+            background: #000;
+            border: 1px solid #333;
+            height: 100px;
+            overflow-y: auto;
+            padding: 10px;
+            margin-top: 20px;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .log-entry { margin-bottom: 4px; }
+        .log-player { color: var(--primary-neon); }
+        .log-enemy { color: var(--danger-neon); }
+        .log-system { color: yellow; }
+
+        /* Overlay for Game Over */
+        #overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        #overlay h1 { font-size: 4rem; margin-bottom: 20px; }
+        #restart-btn {
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            background: var(--primary-neon);
+            border: none;
+            color: #000;
+            cursor: pointer;
+            font-family: var(--font-main);
+            font-weight: bold;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Neon Paladin</h1>
+        <h2>Core Override // System Online</h2>
+    </header>
+
+    <div id="game-container">
+
+        <!-- Battle Area -->
+        <div id="battle-area">
+            <!-- Player Stats -->
+            <div class="unit-stats player" id="player-stats">
+                <span class="avatar">🛡️</span>
+                <h3>KNIGHT (You)</h3>
+                <div>HP: <span id="player-hp">--</span> / <span id="player-max-hp">--</span></div>
+                <div class="stat-bar"><div class="stat-fill hp-fill" id="player-hp-bar"></div></div>
+                <div>Block: <span id="player-block" style="color: cyan">0</span></div>
+            </div>
+
+            <!-- Enemy Stats -->
+            <div class="unit-stats enemy" id="enemy-stats">
+                <span class="avatar">🤖</span>
+                <h3>MECHA-GOBLIN</h3>
+                <div>HP: <span id="enemy-hp">--</span> / <span id="enemy-max-hp">--</span></div>
+                <div class="stat-bar"><div class="stat-fill hp-fill" id="enemy-hp-bar"></div></div>
+                <div class="intent-display" id="enemy-intent">Scanning...</div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div id="controls-area">
+            <div class="energy-orb">
+                ⚡ ENERGY: <span id="energy-val">--</span> / <span id="max-energy-val">--</span>
+            </div>
+
+            <div style="font-size: 0.8rem; color: #888;">
+                Deck: <span id="deck-count">0</span> | Discard: <span id="discard-count">0</span>
+            </div>
+
+            <button id="end-turn-btn" onclick="battleSystem.endTurn()">End Turn</button>
+        </div>
+
+        <!-- Hand -->
+        <div id="hand-area">
+            <!-- Cards will be injected here -->
+        </div>
+
+        <!-- Log -->
+        <div id="log-area"></div>
+
+    </div>
+
+    <!-- Overlay -->
+    <div id="overlay">
+        <h1 id="overlay-msg">VICTORY</h1>
+        <button id="restart-btn" onclick="location.reload()">REBOOT SYSTEM</button>
+    </div>
+
+    <script>
+        // --- Game Constants & Config ---
+        const CARDS_DRAWN_PER_TURN = 5;
+
+        // --- Core Classes ---
+
+        class Card {
+            constructor(id, name, cost, type, value, description, visualIcon) {
+                this.id = id;
+                this.name = name;
+                this.cost = cost;
+                this.type = type; // 'Attack', 'Skill'
+                this.value = value;
+                this.description = description;
+                this.visualIcon = visualIcon || '💾';
+            }
+        }
+
+        class Player {
+            constructor(maxHp, maxEnergy) {
+                this.maxHp = maxHp;
+                this.hp = maxHp;
+                this.maxEnergy = maxEnergy;
+                this.energy = maxEnergy;
+                this.block = 0;
+                this.deck = [];
+                this.hand = [];
+                this.discardPile = [];
+            }
+
+            takeDamage(amount) {
+                let damage = amount;
+                if (this.block > 0) {
+                    if (damage >= this.block) {
+                        damage -= this.block;
+                        this.block = 0;
+                    } else {
+                        this.block -= damage;
+                        damage = 0;
+                    }
+                }
+                this.hp -= damage;
+                if (this.hp < 0) this.hp = 0;
+                return damage; // Return actual damage taken to HP
+            }
+
+            gainBlock(amount) {
+                this.block += amount;
+            }
+
+            resetBlock() {
+                this.block = 0;
+            }
+        }
+
+        class Enemy {
+            constructor(name, maxHp) {
+                this.name = name;
+                this.maxHp = maxHp;
+                this.hp = maxHp;
+                this.intent = null; // { type: 'Attack'|'Buff', value: number }
+                this.block = 0; // Enemies can have block too? Simplification for now: no enemy block in this prompt req.
+            }
+
+            takeDamage(amount) {
+                this.hp -= amount;
+                if (this.hp < 0) this.hp = 0;
+                return amount;
+            }
+
+            generateIntent() {
+                // Simple AI: 70% Attack, 30% Defend/Wait (Wait represented as 0 attack for now or simple logic)
+                // Let's make it simpler: Random damage between 5 and 10.
+                const isAttack = Math.random() > 0.3;
+                if (isAttack) {
+                    const dmg = Math.floor(Math.random() * 5) + 6; // 6-10 dmg
+                    this.intent = { type: 'Attack', value: dmg, text: `Attacks for ${dmg}` };
+                } else {
+                    this.intent = { type: 'Wait', value: 0, text: 'Recharging...' };
+                }
+            }
+        }
+
+        // --- Battle System ---
+
+        class BattleSystem {
+            constructor() {
+                this.player = new Player(50, 3);
+                this.enemy = new Enemy("Mecha-Goblin", 40);
+                this.turn = 0;
+                this.isPlayerTurn = false;
+
+                // UI references
+                this.ui = {
+                    playerHp: document.getElementById('player-hp'),
+                    playerMaxHp: document.getElementById('player-max-hp'),
+                    playerHpBar: document.getElementById('player-hp-bar'),
+                    playerBlock: document.getElementById('player-block'),
+                    enemyHp: document.getElementById('enemy-hp'),
+                    enemyMaxHp: document.getElementById('enemy-max-hp'),
+                    enemyHpBar: document.getElementById('enemy-hp-bar'),
+                    enemyIntent: document.getElementById('enemy-intent'),
+                    energy: document.getElementById('energy-val'),
+                    maxEnergy: document.getElementById('max-energy-val'),
+                    handArea: document.getElementById('hand-area'),
+                    logArea: document.getElementById('log-area'),
+                    deckCount: document.getElementById('deck-count'),
+                    discardCount: document.getElementById('discard-count'),
+                    overlay: document.getElementById('overlay'),
+                    overlayMsg: document.getElementById('overlay-msg'),
+                    endTurnBtn: document.getElementById('end-turn-btn')
+                };
+
+                // Initialize Deck
+                this.initDeck();
+            }
+
+            initDeck() {
+                // Create a basic starter deck
+                // 4 Strikes, 4 Defends
+                const strikes = Array(5).fill().map((_, i) =>
+                    new Card(`s${i}`, "Laser Strike", 1, "Attack", 6, "Deal 6 DMG", "⚔️"));
+                const defends = Array(5).fill().map((_, i) =>
+                    new Card(`d${i}`, "Energy Shield", 1, "Skill", 5, "Gain 5 Block", "🛡️"));
+
+                // Add a "Heavy" card
+                const heavy = [new Card(`h1`, "Plasma Cannon", 2, "Attack", 12, "Deal 12 DMG", "💥")];
+
+                this.player.deck = [...strikes, ...defends, ...heavy];
+                this.shuffleDeck();
+            }
+
+            shuffleDeck() {
+                for (let i = this.player.deck.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.player.deck[i], this.player.deck[j]] = [this.player.deck[j], this.player.deck[i]];
+                }
+                this.log("System: Deck shuffled.");
+            }
+
+            startBattle() {
+                this.log("System: Battle Initialized.");
+                this.enemy.generateIntent();
+                this.updateUI();
+                this.startTurn();
+            }
+
+            startTurn() {
+                this.turn++;
+                this.isPlayerTurn = true;
+                this.log(`--- Turn ${this.turn} Start ---`, 'system');
+
+                // Reset Energy
+                this.player.energy = this.player.maxEnergy;
+
+                // Reset Block (usually block expires at start of turn in Slay the Spire,
+                // but let's say it expires at start of YOUR turn so you keep it for enemy turn)
+                this.player.resetBlock();
+
+                // Draw Cards
+                this.drawCards(CARDS_DRAWN_PER_TURN);
+
+                this.updateUI();
+            }
+
+            drawCards(num) {
+                for (let i = 0; i < num; i++) {
+                    if (this.player.deck.length === 0) {
+                        if (this.player.discardPile.length === 0) {
+                            break; // No cards left
+                        }
+                        // Reshuffle discard into deck
+                        this.player.deck = [...this.player.discardPile];
+                        this.player.discardPile = [];
+                        this.shuffleDeck();
+                    }
+                    if (this.player.deck.length > 0) {
+                        this.player.hand.push(this.player.deck.pop());
+                    }
+                }
+            }
+
+            playCard(cardIndex) {
+                if (!this.isPlayerTurn) return;
+
+                const card = this.player.hand[cardIndex];
+
+                if (this.player.energy < card.cost) {
+                    this.log("System: Not enough energy!", "system");
+                    return;
+                }
+
+                // Pay Cost
+                this.player.energy -= card.cost;
+
+                // Execute Effect
+                this.log(`Player uses ${card.name}.`, "player");
+                if (card.type === 'Attack') {
+                    this.enemy.takeDamage(card.value);
+                    this.log(`Enemy took ${card.value} damage.`, "enemy");
+                } else if (card.type === 'Skill') {
+                    this.player.gainBlock(card.value);
+                    this.log(`Player gained ${card.value} block.`, "player");
+                }
+
+                // Move to Discard
+                this.player.hand.splice(cardIndex, 1);
+                this.player.discardPile.push(card);
+
+                this.updateUI();
+                this.checkWinCondition();
+            }
+
+            endTurn() {
+                if (!this.isPlayerTurn) return;
+                this.isPlayerTurn = false;
+
+                // Discard Hand
+                while(this.player.hand.length > 0) {
+                    this.player.discardPile.push(this.player.hand.pop());
+                }
+
+                this.updateUI();
+                this.log("Player ended turn.", "player");
+
+                // Enemy Turn Delay
+                setTimeout(() => this.enemyTurn(), 1000);
+            }
+
+            enemyTurn() {
+                if (this.checkWinCondition()) return;
+
+                const intent = this.enemy.intent;
+                this.log(`Enemy executes: ${intent.text}`, "enemy");
+
+                if (intent.type === 'Attack') {
+                    const dmgTaken = this.player.takeDamage(intent.value);
+                    this.log(`Player took ${dmgTaken} damage (absorbed ${intent.value - dmgTaken}).`, "player");
+                } else {
+                    // Wait / Buff logic
+                    this.log("Enemy is recalibrating...", "enemy");
+                }
+
+                this.checkWinCondition();
+                this.updateUI();
+
+                if (this.player.hp > 0 && this.enemy.hp > 0) {
+                    this.enemy.generateIntent();
+                    setTimeout(() => this.startTurn(), 1000);
+                }
+            }
+
+            checkWinCondition() {
+                if (this.enemy.hp <= 0) {
+                    this.endGame(true);
+                    return true;
+                }
+                if (this.player.hp <= 0) {
+                    this.endGame(false);
+                    return true;
+                }
+                return false;
+            }
+
+            endGame(victory) {
+                this.isPlayerTurn = false;
+                this.ui.overlay.style.display = 'flex';
+                if (victory) {
+                    this.ui.overlayMsg.innerText = "TARGET ELIMINATED";
+                    this.ui.overlayMsg.style.color = "var(--primary-neon)";
+                } else {
+                    this.ui.overlayMsg.innerText = "CRITICAL FAILURE";
+                    this.ui.overlayMsg.style.color = "var(--danger-neon)";
+                }
+            }
+
+            // --- UI Helpers ---
+
+            log(msg, type = 'system') {
+                const div = document.createElement('div');
+                div.className = `log-entry log-${type}`;
+                div.innerText = `> ${msg}`;
+                this.ui.logArea.appendChild(div);
+                this.ui.logArea.scrollTop = this.ui.logArea.scrollHeight;
+            }
+
+            updateUI() {
+                // Update Stats
+                this.ui.playerHp.innerText = this.player.hp;
+                this.ui.playerMaxHp.innerText = this.player.maxHp;
+                this.ui.playerHpBar.style.width = `${(this.player.hp / this.player.maxHp) * 100}%`;
+                this.ui.playerBlock.innerText = this.player.block;
+
+                this.ui.enemyHp.innerText = this.enemy.hp;
+                this.ui.enemyMaxHp.innerText = this.enemy.maxHp;
+                this.ui.enemyHpBar.style.width = `${(this.enemy.hp / this.enemy.maxHp) * 100}%`;
+                this.ui.enemyIntent.innerText = this.enemy.intent ? `Intent: ${this.enemy.intent.text}` : "";
+
+                this.ui.energy.innerText = this.player.energy;
+                this.ui.maxEnergy.innerText = this.player.maxEnergy;
+
+                this.ui.deckCount.innerText = this.player.deck.length;
+                this.ui.discardCount.innerText = this.player.discardPile.length;
+
+                this.ui.endTurnBtn.disabled = !this.isPlayerTurn;
+
+                // Render Hand
+                this.ui.handArea.innerHTML = "";
+                this.player.hand.forEach((card, index) => {
+                    const cardEl = document.createElement('div');
+                    cardEl.className = `card ${this.player.energy >= card.cost ? 'playable' : 'unplayable'}`;
+                    cardEl.innerHTML = `
+                        <div class="card-header">
+                            <span>${card.name}</span>
+                            <div class="card-energy">${card.cost}</div>
+                        </div>
+                        <div class="card-image">${card.visualIcon}</div>
+                        <div class="card-desc">${card.description}</div>
+                        <div class="card-type">${card.type}</div>
+                    `;
+                    cardEl.onclick = () => this.playCard(index);
+                    this.ui.handArea.appendChild(cardEl);
+                });
+            }
+        }
+
+        // Initialize Game
+        const battleSystem = new BattleSystem();
+        battleSystem.startBattle();
+
+    </script>
+</body>
+</html>
